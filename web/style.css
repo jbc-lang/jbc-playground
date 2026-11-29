@@ -389,6 +389,7 @@ main {
   gap: 0.4rem;
 }
 #stdin { width: 100%; resize: vertical; font: 0.875rem/1.5 var(--mono); }
+#args { width: 100%; font: 0.875rem/1.5 var(--mono); }
 #diagnostics { padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--border); }
 #diagnostics p { overflow-wrap: anywhere; margin: 0.25rem 0; font-size: 0.875rem; }
 #diagnostics button {

@@ -1,6 +1,7 @@
 type RunRequest = {
   wasm: Uint8Array<ArrayBuffer>;
   stdin: string;
+  args: string[];
 };
 type RunEvent =
   | { type: "stdout" | "stderr"; text: string }
@@ -30,7 +31,8 @@ function connect(event: MessageEvent<RunRequest>) {
     port.close();
   }
   try {
-    const { wasm, stdin } = event.data;
+    const { wasm, stdin, args } = event.data;
+    if (!Array.isArray(args) || !args.every((arg) => typeof arg === "string")) throw new Error();
     url = URL.createObjectURL(new Blob([wasiWorkerSource], { type: "text/javascript" }));
     worker = new Worker(url);
     worker.onmessage = ({ data }: MessageEvent<RunEvent>) => {
@@ -40,7 +42,7 @@ function connect(event: MessageEvent<RunRequest>) {
     worker.onerror = () => finish({ type: "error", message: "Unable to start the Wasm worker" });
     port.onmessage = () => finish();
     timer = window.setTimeout(() => finish({ type: "error", message: "Run exceeded 5 seconds" }), 5000);
-    worker.postMessage({ wasm, stdin }, [wasm.buffer]);
+    worker.postMessage({ wasm, stdin, args }, [wasm.buffer]);
   } catch {
     finish({ type: "error", message: "Unable to start the Wasm worker" });
   }
