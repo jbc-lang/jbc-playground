@@ -68,7 +68,12 @@ const exampleFiles = {
   hanoi: ["hanoi.b"],
   quine: ["quine.b"],
   quine2: ["quine2.b"],
+  "polish-calc": ["polish-calc.b"],
   status: ["caller.b", "get.status.b", "I_STATUS"],
+};
+// Command line arguments an example opens with, for programs that read SENTENCE.
+const exampleArguments: Partial<Record<keyof typeof exampleFiles, string>> = {
+  "polish-calc": "3 4 + 2 x",
 };
 
 function getStorage(key: string): string | null {
@@ -328,7 +333,7 @@ async function loadExample(key: keyof typeof exampleFiles) {
       active: files[0].path,
       units: key === "status" ? [files[1].path] : [],
       stdin: "",
-      args: "",
+      args: exampleArguments[key] ?? "",
     });
     projectNameField.value = "draft";
     projectStatus.textContent = "";

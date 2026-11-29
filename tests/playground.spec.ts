@@ -73,6 +73,19 @@ test("reads a final input line without a newline and returns an empty value at E
   await compareWithNative(page, ["tests/fixtures/input-eof.b"], "last line");
 });
 
+test("opens the polish-calc example with its arguments and runs it with native output", async ({ page }) => {
+  await openEditor(page);
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.getByLabel("Example").selectOption("polish-calc");
+  await expect(page.locator("#filename")).toHaveValue("polish-calc.b");
+  await expect(page.getByLabel("Command line arguments")).toHaveValue("3 4 + 2 x");
+  await compareWithNative(page, ["examples/polish-calc.b"], "", ["3", "4", "+", "2", "x"]);
+  expect(await page.locator("#stdout").textContent()).toBe("3 4 + 2 x = 14\n");
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.getByLabel("Example").selectOption("hello");
+  await expect(page.getByLabel("Command line arguments")).toHaveValue("");
+});
+
 test("passes command line arguments split as a shell would to SENTENCE", async ({ page }) => {
   await openEditor(page);
   await page.getByLabel("jBC source").fill(fixture("fixtures/sentence.b"));
