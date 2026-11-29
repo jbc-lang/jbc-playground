@@ -1,6 +1,6 @@
 export type SourceFile = { path: string; source: string };
 export type Project = { files: SourceFile[]; entry: string; units: string[] };
-export type Draft = Project & { active: string; stdin: string };
+export type Draft = Project & { active: string; stdin: string; args: string };
 
 export const projectName = /^[A-Za-z0-9_-]{1,64}$/;
 const maxExportSize = 8 * 1024 * 1024;
@@ -71,8 +71,8 @@ export async function writeProject(name: string, draft: Draft, previous: number)
 }
 
 export function exportProject(name: string, draft: Draft) {
-  const { files, entry, units, active, stdin } = draft;
-  const file = new Blob([JSON.stringify({ version: 1, name, files, entry, units, active, stdin }, null, 2) + "\n"], {
+  const { files, entry, units, active, stdin, args } = draft;
+  const file = new Blob([JSON.stringify({ version: 1, name, files, entry, units, active, stdin, args }, null, 2) + "\n"], {
     type: "application/json",
   });
   if (file.size > maxExportSize) throw new Error("Project file exceeds 8 MiB");
@@ -102,9 +102,10 @@ export async function importProject(file: File): Promise<{ name: string; draft: 
     throw new Error("Project file must be valid JSON");
   }
   if (!object(value) || value.version !== 1) throw new Error("Unsupported project file version");
-  const { name, files, entry, units, active, stdin } = value;
+  const { name, files, entry, units, active, stdin, args } = value;
   if (typeof name !== "string" || !projectName.test(name) || !Array.isArray(files) ||
-      !Array.isArray(units) || (stdin !== undefined && typeof stdin !== "string")) {
+      !Array.isArray(units) || (stdin !== undefined && typeof stdin !== "string") ||
+      (args !== undefined && typeof args !== "string")) {
     throw new Error("Invalid project file");
   }
   const projectFiles: SourceFile[] = [];
@@ -129,6 +130,6 @@ export async function importProject(file: File): Promise<{ name: string; draft: 
   }
   return {
     name,
-    draft: { files: projectFiles, entry, units, active: active ?? entry, stdin: stdin ?? "" },
+    draft: { files: projectFiles, entry, units, active: active ?? entry, stdin: stdin ?? "", args: args ?? "" },
   };
 }

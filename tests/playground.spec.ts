@@ -15,14 +15,14 @@ async function openEditor(page: Page) {
   await expect(page.locator("#filename")).toHaveValue("hello.b");
 }
 
-async function compareWithNative(page: Page, paths: string[], input = "") {
+async function compareWithNative(page: Page, paths: string[], input = "", args: string[] = []) {
   const directory = mkdtempSync(join(tmpdir(), "jbcc-playground-"));
   try {
     const executable = join(directory, "program");
     const build = spawnSync("uvx", ["--from", wheel, "jbcc", "--exe", "-o", executable, ...paths], { cwd: repo, encoding: "utf8" });
     expect(build.error).toBeUndefined();
     expect(build.status, build.stderr).toBe(0);
-    const native = spawnSync(executable, [], { cwd: repo, encoding: "utf8", input });
+    const native = spawnSync(executable, args, { cwd: repo, encoding: "utf8", input });
     expect(native.error).toBeUndefined();
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(page.getByRole("status")).toHaveText(`Exited with status ${native.status}`, { timeout: 20000 });
@@ -71,6 +71,31 @@ test("reads a final input line without a newline and returns an empty value at E
   await page.getByLabel("jBC source").fill(fixture("fixtures/input-eof.b"));
   await page.getByLabel("Standard input").fill("last line");
   await compareWithNative(page, ["tests/fixtures/input-eof.b"], "last line");
+});
+
+test("passes command line arguments split as a shell would to SENTENCE", async ({ page }) => {
+  await openEditor(page);
+  await page.getByLabel("jBC source").fill(fixture("fixtures/sentence.b"));
+  await page.getByLabel("Command line arguments").fill(`3 4 + "two words" 'it''s' a\\ b ""`);
+  await compareWithNative(page, ["tests/fixtures/sentence.b"], "", ["3", "4", "+", "two words", "its", "a b", ""]);
+  expect(await page.locator("#stdout").textContent()).toBe(
+    "1: [3]\n2: [4]\n3: [+]\n4: [two words]\n5: [its]\n6: [a b]\n6 arguments\n",
+  );
+  await page.getByLabel("jBC source").fill('CRT "[" : SENTENCE(0) : "]"\nCRT SENTENCE()\n');
+  await page.getByLabel("Command line arguments").fill("one  two");
+  await page.getByLabel("Command line arguments").press("Enter");
+  await expect(page.getByRole("status")).toHaveText("Exited with status 0", { timeout: 20000 });
+  expect(await page.locator("#stdout").textContent()).toBe("[program]\nprogram one two\n");
+});
+
+test("reports an unterminated quote in command line arguments without running", async ({ page }) => {
+  await openEditor(page);
+  await page.getByLabel("Command line arguments").fill(`say "hello`);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText('Unterminated " in command line arguments');
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  await page.reload();
+  await expect(page.getByLabel("Command line arguments")).toHaveValue(`say "hello`);
 });
 
 test("highlights the error line and column in an included file", async ({ page }) => {

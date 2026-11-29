@@ -8,7 +8,7 @@ const permittedImports = [
   "fd_prestat_get", "fd_prestat_dir_name",
 ];
 
-self.onmessage = async ({ data }: MessageEvent<{ wasm: Uint8Array<ArrayBuffer>; stdin: string }>) => {
+self.onmessage = async ({ data }: MessageEvent<{ wasm: Uint8Array<ArrayBuffer>; stdin: string; args: string[] }>) => {
   let remaining = 64 * 1024;
   const streams = {
     stdout: new TextDecoder(),
@@ -25,7 +25,7 @@ self.onmessage = async ({ data }: MessageEvent<{ wasm: Uint8Array<ArrayBuffer>; 
       if (remaining < 0) throw outputLimit;
     });
   }
-  const wasi = new WASI(["program"], [], [
+  const wasi = new WASI(["program", ...data.args], [], [
     new OpenFile(new File(new TextEncoder().encode(data.stdin), { readonly: true })),
     sink("stdout"),
     sink("stderr"),

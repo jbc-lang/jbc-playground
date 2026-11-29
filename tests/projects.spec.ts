@@ -64,13 +64,14 @@ test("selecting a name only fills the field, then Load opens the saved project",
   await expect(source(page)).toHaveValue(example("fibonacci.b"));
 });
 
-test("exports and imports files, linked routines, and stdin in another browser profile", async ({ browser, page }) => {
+test("exports and imports files, linked routines, arguments and stdin in another browser profile", async ({ browser, page }) => {
   await open(page);
   page.once("dialog", (dialog) => void dialog.accept());
   await page.getByLabel("Example").selectOption("status");
   await expect(page.locator("#filename")).toHaveValue("caller.b");
   await page.getByRole("button", { name: "get.status.b", exact: true }).click();
   await page.getByLabel("Standard input").fill("saved input");
+  await page.getByLabel("Command line arguments").fill('saved "arguments here"');
   await save(page, "status-example");
 
   const downloaded = page.waitForEvent("download");
@@ -90,6 +91,7 @@ test("exports and imports files, linked routines, and stdin in another browser p
     await expect(target.getByLabel("Link as routine")).toBeChecked();
     await expect(target.getByRole("button", { name: "I_STATUS", exact: true })).toBeVisible();
     await expect(target.getByLabel("Standard input")).toHaveValue("saved input");
+    await expect(target.getByLabel("Command line arguments")).toHaveValue('saved "arguments here"');
 
     target.once("dialog", (dialog) => void dialog.dismiss());
     await target.locator("#project-file").setInputFiles(file);

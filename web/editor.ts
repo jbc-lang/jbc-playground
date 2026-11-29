@@ -1,4 +1,5 @@
 import { compileInBrowser, type Diagnostic } from "./browser-compiler";
+import { splitArguments } from "./arguments";
 import { highlight, unavailableNames } from "./highlight";
 import {
   exportProject, importProject, listProjects, projectName, readProject, writeProject,
@@ -42,6 +43,7 @@ const unit = element<HTMLInputElement>("unit");
 const examples = element<HTMLSelectElement>("example");
 const remove = element<HTMLButtonElement>("remove");
 const stdin = element<HTMLTextAreaElement>("stdin");
+const args = element<HTMLInputElement>("args");
 const stdout = element("stdout");
 const stderr = element("stderr");
 const status = element("status");
@@ -90,7 +92,8 @@ function loadDraft(): StoredDraft | null {
   try {
     const item = JSON.parse(getStorage(draftKey) ?? "null");
     if (item?.files?.length && item.files.some((f: SourceFile) => f.path === item.active)) {
-      return item;
+      // Drafts saved before the Command line arguments field have none.
+      return { ...item, args: typeof item.args === "string" ? item.args : "" };
     }
   } catch {
     // Open a new workspace if browser storage cannot be read.
@@ -105,6 +108,7 @@ const { localProject: storedProject, ...storedDraft }: StoredDraft = saved ?? {
   units: [],
   active: "main.b",
   stdin: "",
+  args: "",
 };
 let draft: Draft = storedDraft;
 let localProject: ProjectBinding | undefined = storedProject &&
@@ -178,11 +182,12 @@ function save() {
 
 function replaceDraft(value: Draft, binding?: { name: string; revision: number }) {
   flushDraft();
-  draft = value;
+  draft = { ...value, args: value.args ?? "" };
   draftVersion++;
   localProject = binding ? { ...binding, savedVersion: draftVersion } : undefined;
   views.clear();
   stdin.value = draft.stdin;
+  args.value = draft.args;
   clearResult();
   render();
   persistDraft();
@@ -323,6 +328,7 @@ async function loadExample(key: keyof typeof exampleFiles) {
       active: files[0].path,
       units: key === "status" ? [files[1].path] : [],
       stdin: "",
+      args: "",
     });
     projectNameField.value = "draft";
     projectStatus.textContent = "";
@@ -371,7 +377,7 @@ function openLinked(linked: LinkedSource) {
   const kept = unsaved && draft.files.some((file) => file.source.trim()) &&
     putStorage(previousKey, JSON.stringify(draft));
   if (!kept) forgetPrevious();
-  replaceDraft({ files: [{ path: linked.path, source: linked.source }], entry: linked.path, active: linked.path, units: [], stdin: "" });
+  replaceDraft({ files: [{ path: linked.path, source: linked.source }], entry: linked.path, active: linked.path, units: [], stdin: "", args: "" });
   projectNameField.value = "draft";
   projectStatus.textContent = linked.name ? `Opened ${linked.name} from a link` : "Opened from a link";
   if (!kept) return;
@@ -379,7 +385,7 @@ function openLinked(linked: LinkedSource) {
     try {
       const value = JSON.parse(getStorage(previousKey) ?? "null") as Draft;
       if (!value?.files?.some((file) => file.path === value.active)) throw new Error();
-      replaceDraft({ files: value.files, entry: value.entry, units: value.units, active: value.active, stdin: value.stdin });
+      replaceDraft({ files: value.files, entry: value.entry, units: value.units, active: value.active, stdin: value.stdin, args: value.args });
       forgetPrevious();
       projectStatus.textContent = "Previous draft restored";
     } catch {
@@ -526,6 +532,7 @@ function startRunner(
   op: Activity,
   wasm: Uint8Array<ArrayBuffer>,
   input: string,
+  argv: string[],
   runnerHTML: string,
 ) {
   const frame = document.createElement("iframe");
@@ -562,7 +569,7 @@ function startRunner(
   };
   frame.addEventListener("load", () => {
     if (activity !== op) return;
-    frame.contentWindow!.postMessage({ wasm, stdin: input }, "*", [port2, wasm.buffer]);
+    frame.contentWindow!.postMessage({ wasm, stdin: input, args: argv }, "*", [port2, wasm.buffer]);
   }, { once: true });
   frame.srcdoc = runnerHTML;
   document.body.append(frame);
@@ -588,6 +595,14 @@ async function runProgram() {
   const source = JSON.stringify({ files: draft.files, entry: draft.entry, units: draft.units });
   const sources = new Map(draft.files.map((file) => [file.path, file.source]));
   const input = stdin.value;
+  let argv: string[];
+  try {
+    argv = splitArguments(args.value);
+  } catch (error) {
+    clearResult();
+    status.textContent = (error as Error).message;
+    return;
+  }
   setActivity(op);
   clearResult();
   status.textContent = "Building…";
@@ -606,7 +621,7 @@ async function runProgram() {
       return;
     }
     status.textContent = "Running…";
-    startRunner(op, result.wasm, input, runnerHTML);
+    startRunner(op, result.wasm, input, argv, runnerHTML);
   } catch (error) {
     if (!isActive(op)) return;
     op.request.abort();
@@ -778,6 +793,10 @@ new ResizeObserver(() => {
   sizeColors();
 }).observe(editor);
 stdin.addEventListener("input", () => { draft.stdin = stdin.value; save(); });
+args.addEventListener("input", () => { draft.args = args.value; save(); });
+args.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) void runProgram();
+});
 window.addEventListener("pagehide", flushDraft);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") flushDraft();
@@ -842,6 +861,7 @@ document.addEventListener("keydown", (event) => {
 // Light unless the dark theme was chosen; index.html starts light too.
 applyTheme(getStorage(themeKey) !== "dark");
 stdin.value = draft.stdin;
+args.value = draft.args;
 render();
 if (localProject) {
   projectNameField.value = localProject.name;

@@ -180,7 +180,10 @@ relative to its source file, then relative to the project root. Paths
 are case-sensitive. Drafts and the theme are saved in the browser.
 
 Fill **Standard input** before running a program that reads with
-`INPUT`. Click **Run** to compile and execute the project.
+`INPUT`, and **Command line arguments** for one that reads `SENTENCE`.
+The arguments are split as a shell splits words, without expansion, so
+`3 4 + "two words"` gives four arguments; `SENTENCE(0)` is `program`.
+Press Enter in the field to run. Click **Run** to compile and execute the project.
 The **?** button opens help for files, routines, limits, and browser projects.
 
 This version targets console programs. The compiler reports source

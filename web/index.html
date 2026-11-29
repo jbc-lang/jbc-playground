@@ -100,6 +100,8 @@
           <span id="status" role="status">Ready</span>
         </div>
         <div class="input-panel">
+          <label for="args">Command line arguments</label>
+          <input id="args" type="text" spellcheck="false" autocomplete="off" placeholder="3 4 + &quot;quoted words&quot;">
           <label for="stdin">Standard input</label>
           <textarea id="stdin" rows="2" spellcheck="false"></textarea>
         </div>
@@ -144,7 +146,10 @@
           <p><strong>Run</strong> compiles the project and executes it in your browser if
             compilation succeeds. Click a diagnostic’s file and line to jump to it. For a
             program that uses <code>INPUT</code>, fill in <strong>Standard input</strong>
-            before running. <strong>Stop</strong> cancels a build or stops a running program.</p>
+            before running. A program that reads <code>SENTENCE</code> gets the words in
+            <strong>Command line arguments</strong>, split as a shell would: quote a word
+            with spaces, as in <code>"two words"</code>. <code>SENTENCE(0)</code> is
+            <code>program</code>. <strong>Stop</strong> cancels a build or stops a running program.</p>
         </section>
         <section>
           <h3>Colours and warnings</h3>
@@ -180,7 +185,8 @@
             and your program run on this page, and the program has no network access.</p>
           <ul>
             <li><strong>The working draft</strong>, the files you see now with
-              <strong>Main</strong>, linked routines and standard input, is kept in the
+              <strong>Main</strong>, linked routines, command line arguments and standard
+              input, is kept in the
               browser's local storage as you type, and comes back when you reopen the page.</li>
             <li><strong>Named projects</strong> from <strong>Save</strong> are kept in the
               browser's IndexedDB database for this site.</li>
