@@ -45,9 +45,19 @@ for name in dir(compiler):
         compared.update(v for v in value if re.fullmatch(r"[A-Z][A-Z0-9.$]*", v))
 
 functions = sorted(name for name in compiler.BUILTINS if re.fullmatch(r"[A-Z][A-Z0-9.$]*", name))
-system = sorted("@" + name for name in compiler.SYSTEM_CONSTANTS)
-system += sorted(set(re.findall(r"'@([A-Z][A-Z0-9.]*)'", source)) - set(compiler.SYSTEM_CONSTANTS) and
-                 {"@" + n for n in re.findall(r"'@([A-Z][A-Z0-9.]*)'", source)} - set(system))
+# @ names: the constants, the record and session variables, and the names
+# jbcc's parser takes one by one in its @ branch (@PID, @DATA and the like).
+at_names = set(compiler.SYSTEM_CONSTANTS)
+for table in ("RECORD_VARIABLES", "SESSION_VARIABLES"):
+    at_names.update(getattr(compiler, table, {}))
+branch = re.search(r"elif word == '@':(.*?)if self\.word not in SYSTEM_CONSTANTS:", source, re.S)
+if branch:
+    at_names.update(re.findall(r"self\.word == '([A-Z][A-Z0-9.]*)'", branch.group(1)))
+    for group in re.findall(r"self\.word in \(([^)]*)\)", branch.group(1)):
+        at_names.update(re.findall(r"'([A-Z][A-Z0-9.]*)'", group))
+at_names.update(re.findall(r"'@([A-Z][A-Z0-9.]*)'", source))
+at_names -= getattr(compiler, "TAFJ_SYSTEM_NAMES", set())
+system = sorted("@" + name for name in at_names if re.fullmatch(r"[A-Z][A-Z0-9._]*", name))
 statements = sorted(compared - set(functions))
 
 

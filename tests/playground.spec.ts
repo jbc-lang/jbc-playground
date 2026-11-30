@@ -2,7 +2,7 @@ import { expect, test, type Page } from "./cdn";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { wheelName } from "../jbcc-wheel.mjs";
 
@@ -27,7 +27,10 @@ async function compareWithNative(page: Page, paths: string[], input = "", args: 
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(page.getByRole("status")).toHaveText(`Exited with status ${native.status}`, { timeout: 20000 });
     expect(await page.locator("#stdout").textContent()).toBe(native.stdout);
-    expect(await page.locator("#stderr").textContent()).toBe(native.stderr);
+    // The playground names a source by its file name alone; native jbcc
+    // reports locations with the path it was given.
+    const nativeStderr = paths.reduce((text, path) => text.replaceAll(path, basename(path)), native.stderr);
+    expect(await page.locator("#stderr").textContent()).toBe(nativeStderr);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -66,8 +69,11 @@ test("passes prefilled stdin and preserves stderr and a nonzero exit status", as
   await compareWithNative(page, ["tests/fixtures/input.b"], "Wasm\n");
 });
 
-test("reads a final input line without a newline and returns an empty value at EOF", async ({ page }) => {
+test("reads a final input line without a newline and stops at the end of input", async ({ page }) => {
+  // INPUT with nothing left to read stops with TAFC's STDIN error and status
+  // 6, natively and in the browser; the message names the source file.
   await openEditor(page);
+  await page.locator("#filename").fill("input-eof.b");
   await page.getByLabel("jBC source").fill(fixture("fixtures/input-eof.b"));
   await page.getByLabel("Standard input").fill("last line");
   await compareWithNative(page, ["tests/fixtures/input-eof.b"], "last line");
