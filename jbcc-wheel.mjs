@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 
-export const version = "0.12.0";
+export const version = "0.13.0";
 export const wheelName = `jbcc-${version}-py3-none-any.whl`;
-const url = `https://files.pythonhosted.org/packages/39/ad/8d4d3043e4d652f5a1508bb05fd5f33e7164d0ec82cf400be0a5475eb840/${wheelName}`;
-const sha256 = "f91861863b300cdac8fbb406cfd7edf3e422420d1bf26bcb0a0dd18ae311daee";
+const url = `https://files.pythonhosted.org/packages/5d/28/9f9338f7ecfb62dd4e89eb01bbd2dc03893539e72fccf43274b992bd2981/${wheelName}`;
+const sha256 = "da48d81c5c058d6eec173c17c8f4d0011c391f4ed194ee413b9ea18b8e8ab2a3";
 
 export async function downloadWheel() {
   const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
