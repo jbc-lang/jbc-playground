@@ -37,6 +37,10 @@ for match in re.finditer(r"\.word\s*(?:not\s+)?in\s*(?:[A-Z_]+\s*\|\s*)?[\(\{]([
 compared.update(re.findall(r"statement_word\(\s*'([A-Z][A-Z0-9.$]*)'\s*\)", source))
 for name in dir(compiler):
     value = getattr(compiler, name)
+    # TAFJ_SYSTEM_NAMES holds @ names, not words; RESERVED_WORDS (jbcc 0.12)
+    # is jbccom's reserved-word table, which the editor colours too.
+    if name == "TAFJ_SYSTEM_NAMES":
+        continue
     if name.isupper() and isinstance(value, (set, frozenset)) and all(isinstance(v, str) for v in value):
         compared.update(v for v in value if re.fullmatch(r"[A-Z][A-Z0-9.$]*", v))
 
