@@ -1,8 +1,9 @@
 {
- "jbcc": "0.8.1",
+ "jbcc": "0.10.0",
  "statements": [
   "ABORT",
   "ACCOUNT",
+  "ALL",
   "AND",
   "APPEND",
   "ARG.",
