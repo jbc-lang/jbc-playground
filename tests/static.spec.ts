@@ -4,6 +4,31 @@ import { wheelName } from "../jbcc-wheel.mjs";
 import { cdn, clangURL, pyodideURL } from "../toolchain.mjs";
 
 
+test("wraps stdout and stderr at the last available column", async ({ page }) => {
+  await page.goto("./");
+  for (const stream of ["#stdout", "#stderr"]) {
+    const lines = await page.locator(stream).evaluate((element: HTMLElement) => {
+      const text = "Q=CRT CHAR(81):X\n1234567890  Z";
+      const node = document.createTextNode(text);
+      element.replaceChildren(node);
+      element.style.boxSizing = "content-box";
+      element.style.width = "12.5ch";
+
+      const range = document.createRange();
+      const visualLines = new Map<number, string>();
+      for (let offset = 0; offset < text.length; offset++) {
+        if (text[offset] === "\n") continue;
+        range.setStart(node, offset);
+        range.setEnd(node, offset + 1);
+        const { top } = range.getBoundingClientRect();
+        visualLines.set(top, (visualLines.get(top) ?? "") + text[offset]);
+      }
+      return [...visualLines.values()];
+    });
+    expect(lines).toEqual(["Q=CRT CHAR(8", "1):X", "1234567890  ", "Z"]);
+  }
+});
+
 test("runs another program offline after loading the toolchain", async ({ context, page }) => {
   const requests: string[] = [];
   context.on("request", (request) => requests.push(new URL(request.url()).pathname));
