@@ -33,6 +33,20 @@ test("runs a linked source at once when the link says run=1", async ({ page }) =
   await expect(page.locator("#stdout")).toHaveText("Hello, jBC!");
 });
 
+test("opens a linked source in the terminal when the link says term=1", async ({ page }) => {
+  await page.goto(link('CRT @(-1):@(4,2):"drawn"\n', "crt") + "&run=1&term=1");
+  await expect(page.locator("#filename")).toHaveValue("crt.b");
+  await expect(page.getByLabel("Output", { exact: true })).toHaveValue("terminal");
+  await expect(page.locator("#status")).toHaveText("Exited with status 0", { timeout: 45_000 });
+  await expect(page.locator("#terminal .xterm-rows > div").nth(2)).toHaveText(/^\s{4}drawn\s*$/);
+
+  // A link without term=1 goes back to raw output.
+  await openLink(page, link("CRT 1\n", "plain"));
+  await expect(page.locator("#filename")).toHaveValue("plain.b");
+  await expect(page.getByLabel("Output", { exact: true })).toHaveValue("raw");
+  await expect(page.locator("#terminal")).toBeHidden();
+});
+
 test("only opens a linked source without run=1", async ({ page }) => {
   await page.goto(link("CRT 1\n", "plain"));
   await expect(page.locator("#filename")).toHaveValue("plain.b");

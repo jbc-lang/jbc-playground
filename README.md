@@ -1,7 +1,8 @@
 # jBC Playground
 
 The jBC playground compiles and runs multi-file jBC projects in your
-browser at [online.jbc-lang.org](https://online.jbc-lang.org/).
+browser at [online.jbc-lang.org](https://online.jbc-lang.org/). It has
+terminal support: a program can position the cursor and draw on a screen.
 The [jbcc repository](https://github.com/jbc-lang/jbcc) maintains the
 compiler, runtime, and native CLI.
 
@@ -88,9 +89,12 @@ different name to keep both versions.
 A link such as `https://online.jbc-lang.org/#name=locate&code=<source>`
 opens a source as a new draft named `locate.b`. `run=1` also runs it at
 once, as if **Run** had been pressed; without it the link only opens the
-source, so a shared link never runs code before a click. The
+source, so a shared link never runs code before a click. `term=1` opens
+the source with **Output** set to **Terminal**, for a program that draws
+with `@(column, row)`; a link without it opens with **Raw** output. The
 [jBC guide](https://jbc-lang.org/) makes these links, with `run=1`, for
-its **Run** buttons. `code` is the UTF-8 source in unpadded base64url, up
+its **Run** buttons, and with `term=1` for the blocks that print cursor
+codes. `code` is the UTF-8 source in unpadded base64url, up
 to 64 KiB; `name` is optional and must be a plain file name, or the file
 is `main.b`.
 The source sits in the fragment, so it never reaches a server; the editor
