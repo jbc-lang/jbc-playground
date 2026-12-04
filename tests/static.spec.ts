@@ -124,7 +124,9 @@ test("WASI supplies randomness and browser session values", async ({ page }) => 
   ] as const) {
     await editor.fill(readFileSync(new URL(`fixtures/${path}`, import.meta.url), "utf8"));
     await run.click();
-    await expect(status).toHaveText("Exited with status 0", { timeout: 20_000 });
+    // The first run also loads Python and Clang, which a CI runner can
+    // take more than 20 seconds over.
+    await expect(status).toHaveText("Exited with status 0", { timeout: 45_000 });
     expect(await stdout.textContent()).toMatch(expected);
   }
 });
