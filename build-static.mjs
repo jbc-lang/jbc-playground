@@ -52,6 +52,8 @@ await Promise.all([
   copy("THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES.md"),
   copy("TOOLCHAIN-NOTICES.md", "TOOLCHAIN-NOTICES.md"),
   copy("node_modules/@bjorn3/browser_wasi_shim/LICENSE-MIT", "WASI-SHIM-LICENSE"),
+  copy("node_modules/@xterm/xterm/css/xterm.css", "xterm.css"),
+  copy("node_modules/@xterm/xterm/LICENSE", "XTERM-LICENSE"),
 ]);
 
 const html = await readFile("web/index.html", "utf8");

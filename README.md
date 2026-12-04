@@ -23,7 +23,7 @@ flowchart LR
 
 1. **Pyodide runs the jBC compiler.** Pyodide is CPython compiled to Wasm.
    On the first **Run**, a browser worker starts Pyodide and loads the pinned
-   `jbcc 0.16.0` Python wheel. The site build downloads the wheel from PyPI,
+   `jbcc 0.17.0` Python wheel. The site build downloads the wheel from PyPI,
    verifies its SHA-256 hash, and serves it with the other static assets.
    [Compiler worker](web/compile-worker.ts) · [Pyodide](https://pyodide.org/en/stable/project/about.html)
 2. **jbcc translates jBC to C.** The Python adapter stages the project in a
@@ -50,7 +50,27 @@ initialized compiler worker and start a fresh execution worker for each
 program. A build can take up to two minutes. A program can run for five
 seconds and use up to 64 MiB of Wasm memory and 64 KiB of combined output.
 **Stop** cancels either phase.
-[Compiler lifecycle](web/browser-compiler.ts) · [Run limits](web/runner.ts#L32)
+
+The console's **Output** is **Raw** or **Terminal**. Raw shows standard
+output and standard error as text in two panes. Terminal sends both to one
+[xterm.js](https://xtermjs.org/) terminal, for programs that draw with
+`@(column, row)` and the `@(-n)` codes, which jbcc writes as vt100
+sequences. The terminal is **Columns** by **Rows**, 80 by 24 at first, and
+[web/terminal.ts](web/terminal.ts) sizes the font so that the whole grid
+fits the pane. The run gets `COLUMNS`, `LINES` and `TERM=vt100`, which
+`SYSTEM(2)`, `SYSTEM(3)` and `SYSTEM(7)` read. It shows output only: `INPUT`
+still reads the prefilled standard input. A terminal run has the **Time
+limit** beside the size, 30 seconds at first and at most 300, in place of
+the five seconds, and no output limit; the worker paces its output at
+256 bytes a millisecond instead, after a burst of about 5 KiB, so that a
+loop cannot flood the page.
+`SLEEP`, `MSLEEP` and `RQM` wait in either mode, by spinning in the
+worker. The mode, size and time limit are saved in the browser
+(`jbcc.playground.console`), not in the project. The page loads xterm.js
+when the terminal is first shown. When a raw run prints an escape sequence, a note above
+the output offers to run the program in the terminal. The **Cursor positioning** and **Waving
+banner** examples switch to the terminal.
+[Compiler lifecycle](web/browser-compiler.ts) · [Run limits](web/runner.ts#L47)
 
 ## Local development
 
@@ -91,6 +111,11 @@ transparent textarea draws the colours, so typing, undo and selection stay the
 textarea's. The words come from `web/jbc-words.json`, which `just words`
 writes from the pinned jbcc; run it after changing the jbcc version.
 
+To try a jbcc change before its release, build its wheel at the pinned
+version (`just dist` in jbcc) and set `JBCC_WHEEL_FILE` to it for
+`just build` or `just test`; the build then skips the download and the
+hash check.
+
 The header shows the build time (UTC) and the pinned jbcc version, which
 links to its PyPI page. The build inserts the version from `jbcc-wheel.mjs`.
 
@@ -106,8 +131,8 @@ Browser session values use a virtual working directory of `/`, zero for
 the process and port numbers, and an empty OS login.
 
 The lockfile records the npm integrity hashes for Pyodide 314.0.8,
-YoWASP Clang 21.1.4-3 (including the WASI sysroot), and browser_wasi_shim
-0.4.2.
+YoWASP Clang 21.1.4-3 (including the WASI sysroot), browser_wasi_shim
+0.4.2, and xterm.js 6.0.0.
 
 The page loads Pyodide and Clang from jsDelivr at the versions in
 `package.json` ([toolchain.mjs](toolchain.mjs)), so the site itself is a

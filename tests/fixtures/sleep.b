@@ -1,0 +1,4 @@
+MSLEEP 300
+SLEEP 0.2
+RQM 0
+CRT "awake"

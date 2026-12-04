@@ -6,10 +6,26 @@ const permittedImports = [
   "clock_time_get", "clock_res_get", "random_get", "proc_exit", "sched_yield",
   "fd_read", "fd_write", "fd_seek", "fd_close", "fd_fdstat_get", "fd_filestat_get",
   "fd_prestat_get", "fd_prestat_dir_name",
+  // SLEEP, MSLEEP and RQM: the shim waits out a clock subscription.
+  "poll_oneoff",
 ];
+// A terminal run has no output limit; it is paced like a serial line, so
+// that a program printing in a loop cannot flood the page before its time
+// limit ends it. A burst passes unpaced, so that a whole 80 by 24 screen
+// arrives at once and is not drawn half new and half old.
+const terminalBytesPerMillisecond = 256;
+const terminalBurstMilliseconds = 20;
 
-self.onmessage = async ({ data }: MessageEvent<{ wasm: Uint8Array<ArrayBuffer>; stdin: string; args: string[] }>) => {
+type Request = {
+  wasm: Uint8Array<ArrayBuffer>;
+  stdin: string;
+  args: string[];
+  terminal?: { columns: number; rows: number };
+};
+
+self.onmessage = async ({ data }: MessageEvent<Request>) => {
   let remaining = 64 * 1024;
+  let due = 0;
   const streams = {
     stdout: new TextDecoder(),
     stderr: new TextDecoder(),
@@ -20,12 +36,23 @@ self.onmessage = async ({ data }: MessageEvent<{ wasm: Uint8Array<ArrayBuffer>; 
   }
   function sink(type: keyof typeof streams) {
     return new ConsoleStdout((bytes) => {
+      if (data.terminal) {
+        emit(type, bytes);
+        due = Math.max(due, performance.now()) + bytes.length / terminalBytesPerMillisecond;
+        while (performance.now() < due - terminalBurstMilliseconds);
+        return;
+      }
       emit(type, bytes.subarray(0, remaining));
       remaining -= bytes.length;
       if (remaining < 0) throw outputLimit;
     });
   }
-  const wasi = new WASI(["program", ...data.args], [], [
+  // The cursor codes of @(col, row) are vt100's; SYSTEM(2) and SYSTEM(3)
+  // read the size.
+  const environment = data.terminal
+    ? [`COLUMNS=${data.terminal.columns}`, `LINES=${data.terminal.rows}`, "TERM=vt100"]
+    : [];
+  const wasi = new WASI(["program", ...data.args], environment, [
     new OpenFile(new File(new TextEncoder().encode(data.stdin), { readonly: true })),
     sink("stdout"),
     sink("stderr"),

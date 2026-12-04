@@ -6,6 +6,7 @@
     <title>jBC Playground</title>
     <!-- google-tag -->
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
+    <link rel="stylesheet" href="./xterm.css">
     <link rel="stylesheet" href="./style.css">
     <script type="module" src="./editor.js"></script>
   </head>
@@ -46,6 +47,8 @@
               <option value="quine">Quine</option>
               <option value="quine2">Quine (multi-line)</option>
               <option value="polish-calc">Reverse Polish calculator (arguments)</option>
+              <option value="cursor">Cursor positioning (terminal)</option>
+              <option value="banner">Waving banner (terminal)</option>
               <option value="status">Status lookup (3 files)</option>
             </select>
           </div>
@@ -98,7 +101,28 @@
       <section class="pane results" aria-label="Build and run results">
         <div class="pane-header">
           <h2>Console</h2>
+          <div class="field">
+            <label for="console-mode">Output</label>
+            <select id="console-mode">
+              <option value="raw">Raw</option>
+              <option value="terminal">Terminal</option>
+            </select>
+          </div>
           <span id="status" role="status">Ready</span>
+        </div>
+        <div class="settings" id="terminal-settings" hidden>
+          <div class="field">
+            <label for="terminal-columns">Columns</label>
+            <input id="terminal-columns" type="number" min="20" max="200" step="1" value="80" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label for="terminal-rows">Rows</label>
+            <input id="terminal-rows" type="number" min="5" max="100" step="1" value="24" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label for="terminal-seconds">Time limit, s</label>
+            <input id="terminal-seconds" type="number" min="1" max="300" step="1" value="30" inputmode="numeric">
+          </div>
         </div>
         <div class="input-panel">
           <label for="args">Command line arguments</label>
@@ -107,7 +131,12 @@
           <textarea id="stdin" rows="2" spellcheck="false"></textarea>
         </div>
         <div id="diagnostics" hidden></div>
-        <div class="streams">
+        <p id="terminal-hint" hidden>This program controls the cursor, which raw output shows as
+          escape codes. <button type="button" id="terminal-hint-run">Run it in the terminal</button></p>
+        <div id="terminal" class="terminal" role="group" aria-label="Terminal" hidden>
+          <div id="terminal-screen"></div>
+        </div>
+        <div class="streams" id="streams">
           <div>
             <h3>Standard output</h3>
             <pre id="stdout" tabindex="0"></pre>
@@ -166,6 +195,20 @@
           <p>A build can include up to 32 files, 64 KiB of source per file, and 256 KiB of source
             total. A browser run has five seconds, 64 MiB of WebAssembly memory, and 64 KiB of
             combined output.</p>
+        </section>
+        <section>
+          <h3>Terminal output</h3>
+          <p>Set <strong>Output</strong> to <strong>Terminal</strong> for a program that
+            draws on the screen with <code>@(column, row)</code> or codes such as
+            <code>@(-1)</code>. Standard output and standard error then go to one terminal of
+            <strong>Columns</strong> by <strong>Rows</strong>, 80 by 24 unless you change
+            them, drawn as large as the pane allows; <code>SYSTEM(2)</code> and
+            <code>SYSTEM(3)</code> give the size. The terminal shows output only:
+            <code>INPUT</code> still reads <strong>Standard input</strong>. A terminal run has
+            no output limit and stops at the <strong>Time limit</strong>, 30 seconds unless
+            you change it. <code>SLEEP</code> and <code>MSLEEP</code> wait in either mode. When a raw
+            run prints cursor codes, a note above the output offers to run it in the terminal.
+            Try the <strong>Cursor positioning</strong> and <strong>Waving banner</strong> examples.</p>
         </section>
         <section>
           <h3>Save, load, and back up projects</h3>
