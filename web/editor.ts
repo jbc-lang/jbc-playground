@@ -423,7 +423,9 @@ async function loadExample(key: keyof typeof exampleFiles) {
 // the source, so a shared link never runs code before a click on Run.
 // The source travels in the fragment, so it never reaches a server, and the
 // fragment is removed at once so that a reload does not open it again.
-type LinkedSource = { path: string; source: string; name: string; run: boolean };
+// term=1 opens it with the terminal for its output, for a source that draws
+// with @(column, row); any other link opens with raw output.
+type LinkedSource = { path: string; source: string; name: string; run: boolean; terminal: boolean };
 
 function linkedSource(): LinkedSource | "invalid" | null {
   const params = new URLSearchParams(location.hash.slice(1));
@@ -436,7 +438,7 @@ function linkedSource(): LinkedSource | "invalid" | null {
     const source = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
     const name = params.get("name") ?? "";
     const safe = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(name);
-    return { path: safe ? `${name}.b` : "main.b", source, name: safe ? name : "", run: params.get("run") === "1" };
+    return { path: safe ? `${name}.b` : "main.b", source, name: safe ? name : "", run: params.get("run") === "1", terminal: params.get("term") === "1" };
   } catch {
     return "invalid";
   }
@@ -458,6 +460,7 @@ function openLinked(linked: LinkedSource) {
     putStorage(previousKey, JSON.stringify(draft));
   if (!kept) forgetPrevious();
   replaceDraft({ files: [{ path: linked.path, source: linked.source }], entry: linked.path, active: linked.path, units: [], stdin: "", args: "" });
+  if (consoleSettings.terminal !== linked.terminal) setTerminal(linked.terminal);
   projectNameField.value = "draft";
   projectStatus.textContent = linked.name ? `Opened ${linked.name} from a link` : "Opened from a link";
   if (!kept) return;
