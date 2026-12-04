@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-export const version = "0.16.0";
+export const version = "0.17.0";
 export const wheelName = `jbcc-${version}-py3-none-any.whl`;
-const url = `https://files.pythonhosted.org/packages/de/bf/259b99a02e76f088b50c2b6be50afd223f2baeb1ae1eff4ceb9b09d438e6/${wheelName}`;
-const sha256 = "1bbf395b79b31ec2fed197583921524ff22b8afca7246f79b392153d5128804a";
+const url = `https://files.pythonhosted.org/packages/36/bf/5f2d09057b1686fccffec4d7e4a9c7f20b92702c965c1b8e9cdbdd723384/${wheelName}`;
+const sha256 = "889de29bff8cc73c362b427bd5fc5df21d1c3ee3097f16f3b4205155f1de74ec";
 
 // JBCC_WHEEL_FILE names a locally built wheel of the same version, to try a
 // jbcc change in the playground before its release.
