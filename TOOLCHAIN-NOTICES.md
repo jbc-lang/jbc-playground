@@ -2,7 +2,7 @@
 
 The playground uses the following dependencies, pinned in
 [bun.lock](bun.lock) and [jbcc-wheel.mjs](jbcc-wheel.mjs). The site serves
-the jbcc wheel and browser_wasi_shim; browsers load Pyodide and YoWASP
+the jbcc wheel, browser_wasi_shim and xterm.js; browsers load Pyodide and YoWASP
 Clang from jsDelivr, which serves the same npm package versions unchanged.
 
 - The [jbcc wheel](https://pypi.org/project/jbcc/) includes the C
@@ -17,3 +17,6 @@ Clang from jsDelivr, which serves the same npm package versions unchanged.
   [wasi-libc license](https://github.com/WebAssembly/wasi-libc/blob/main/LICENSE).
 - browser_wasi_shim 0.4.2 is distributed under the MIT license included
   alongside this notice. [WASI shim sources](https://github.com/bjorn3/browser_wasi_shim).
+- xterm.js 6.0.0 draws the terminal output and is distributed under the
+  MIT license included alongside this notice as `XTERM-LICENSE`.
+  [xterm.js sources](https://github.com/xtermjs/xterm.js).

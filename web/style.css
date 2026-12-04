@@ -402,6 +402,45 @@ main {
 }
 #diagnostics [data-severity="error"], #stderr { color: var(--error); }
 #diagnostics [data-severity="note"] { color: var(--note); }
+#terminal-hint {
+  margin: 0;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--note);
+  font-size: 0.875rem;
+}
+#terminal-hint button {
+  font: inherit;
+  text-decoration: underline;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+#terminal-settings { border-bottom: 0; }
+#terminal-settings[hidden] { display: none; }
+#terminal-settings input { width: 4.6rem; }
+/* The font size is set so that the grid fits; see web/terminal.ts. */
+.terminal {
+  display: flex;
+  flex: 1;
+  min-height: 12rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--editor);
+}
+.terminal[hidden] { display: none; }
+#terminal-screen {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+#terminal-screen .xterm { flex: none; }
+/* xterm paints its viewport black where the grid does not reach. */
+#terminal-screen .xterm-viewport { background-color: transparent !important; }
+.streams[hidden] { display: none; }
 .streams {
   display: grid;
   grid-template-rows: minmax(8rem, 1fr) minmax(6rem, 0.55fr);
@@ -426,6 +465,7 @@ main {
   main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; min-height: 0; }
   .editor { min-height: 23rem; }
   .streams pre { max-height: 23rem; }
+  .terminal { height: 62vw; flex: none; }
 }
 @media (max-width: 31rem) {
   .topbar { flex-wrap: wrap; }

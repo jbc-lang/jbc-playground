@@ -1,5 +1,6 @@
 import { compileInBrowser, type Diagnostic } from "./browser-compiler";
 import { splitArguments } from "./arguments";
+import type { Screen } from "./terminal";
 import { highlight, unavailableNames } from "./highlight";
 import {
   exportProject, importProject, listProjects, projectName, readProject, writeProject,
@@ -46,6 +47,16 @@ const stdin = element<HTMLTextAreaElement>("stdin");
 const args = element<HTMLInputElement>("args");
 const stdout = element("stdout");
 const stderr = element("stderr");
+const streams = element("streams");
+const consoleMode = element<HTMLSelectElement>("console-mode");
+const terminalSettings = element("terminal-settings");
+const terminalElement = element("terminal");
+const terminalScreen = element("terminal-screen");
+const terminalHint = element("terminal-hint");
+const terminalHintRun = element<HTMLButtonElement>("terminal-hint-run");
+const terminalColumns = element<HTMLInputElement>("terminal-columns");
+const terminalRows = element<HTMLInputElement>("terminal-rows");
+const terminalSeconds = element<HTMLInputElement>("terminal-seconds");
 const status = element("status");
 const box = element("diagnostics");
 const theme = element<HTMLButtonElement>("theme");
@@ -58,6 +69,9 @@ const draftKey = "jbcc.playground.draft";
 const previousKey = "jbcc.playground.previous-draft";
 const maxLinkedSource = 64 * 1024;
 const themeKey = "jbcc.playground.theme";
+const consoleKey = "jbcc.playground.console";
+// A raw run has five seconds; a terminal run has the time limit beside its size.
+const rawSeconds = 5;
 const exampleFiles = {
   hello: ["hello.b"],
   fibonacci: ["fibonacci.b"],
@@ -69,8 +83,12 @@ const exampleFiles = {
   quine: ["quine.b"],
   quine2: ["quine2.b"],
   "polish-calc": ["polish-calc.b"],
+  cursor: ["cursor.b"],
+  banner: ["banner.b"],
   status: ["caller.b", "get.status.b", "I_STATUS"],
 };
+// Examples that draw on the screen open with the terminal.
+const terminalExamples = new Set<keyof typeof exampleFiles>(["cursor", "banner"]);
 // Command line arguments an example opens with, for programs that read SENTENCE.
 const exampleArguments: Partial<Record<keyof typeof exampleFiles, string>> = {
   "polish-calc": "3 4 + 2 x",
@@ -104,6 +122,60 @@ function loadDraft(): StoredDraft | null {
     // Open a new workspace if browser storage cannot be read.
   }
   return null;
+}
+
+type ConsoleSettings = { terminal: boolean; columns: number; rows: number; seconds: number };
+
+function whole(value: unknown, field: HTMLInputElement): number {
+  const number = typeof value === "string" && value.trim() ? Number(value) : value;
+  return typeof number === "number" && Number.isInteger(number) &&
+      number >= Number(field.min) && number <= Number(field.max)
+    ? number
+    : Number(field.defaultValue);
+}
+
+// How the console shows a run belongs to the browser, as the theme does,
+// and not to the project.
+function loadConsole(): ConsoleSettings {
+  let item: Partial<Record<keyof ConsoleSettings, unknown>> = {};
+  try {
+    item = JSON.parse(getStorage(consoleKey) ?? "{}") ?? {};
+  } catch {
+    // Start with the defaults if browser storage cannot be read.
+  }
+  return {
+    terminal: item.terminal === true,
+    columns: whole(item.columns, terminalColumns),
+    rows: whole(item.rows, terminalRows),
+    seconds: whole(item.seconds, terminalSeconds),
+  };
+}
+
+const consoleSettings = loadConsole();
+let screen: Screen | undefined;
+let screenLoading: Promise<Screen> | undefined;
+
+function loadScreen(): Promise<Screen> {
+  screenLoading ??= import("./terminal").then(({ openScreen }) =>
+    screen = openScreen(terminalScreen, consoleSettings.columns, consoleSettings.rows));
+  return screenLoading;
+}
+
+function showConsole() {
+  const { terminal, columns, rows, seconds } = consoleSettings;
+  consoleMode.value = terminal ? "terminal" : "raw";
+  terminalColumns.value = String(columns);
+  terminalRows.value = String(rows);
+  terminalSeconds.value = String(seconds);
+  terminalSettings.hidden = terminalElement.hidden = !terminal;
+  streams.hidden = terminal;
+  if (terminal) void loadScreen().catch(() => { status.textContent = "Could not load the terminal"; });
+}
+
+function setTerminal(terminal: boolean) {
+  consoleSettings.terminal = terminal;
+  putStorage(consoleKey, JSON.stringify(consoleSettings));
+  showConsole();
 }
 
 const saved = loadDraft();
@@ -278,6 +350,8 @@ function clearResult() {
   showDiagnostics([]);
   stdout.textContent = "";
   stderr.textContent = "";
+  terminalHint.hidden = true;
+  screen?.reset();
 }
 
 function newFile() {
@@ -335,6 +409,7 @@ async function loadExample(key: keyof typeof exampleFiles) {
       stdin: "",
       args: exampleArguments[key] ?? "",
     });
+    if (terminalExamples.has(key)) setTerminal(true);
     projectNameField.value = "draft";
     projectStatus.textContent = "";
   } catch {
@@ -539,13 +614,16 @@ function startRunner(
   input: string,
   argv: string[],
   runnerHTML: string,
+  display: Screen | undefined,
 ) {
+  const seconds = display ? consoleSettings.seconds : rawSeconds;
+  const terminal = display && { columns: consoleSettings.columns, rows: consoleSettings.rows };
   const frame = document.createElement("iframe");
   frame.hidden = true;
   frame.title = "Isolated jBC runner";
   frame.sandbox.add("allow-scripts");
   const { port1, port2 } = new MessageChannel();
-  const guard = window.setTimeout(() => finish("The browser runner did not respond"), 7000);
+  const guard = window.setTimeout(() => finish("The browser runner did not respond"), (seconds + 2) * 1000);
 
   function dispose() {
     window.clearTimeout(guard);
@@ -566,15 +644,23 @@ function startRunner(
   port1.onmessage = ({ data }: MessageEvent<RunEvent>) => {
     if (activity !== op) return;
     switch (data.type) {
-      case "stdout": stdout.append(data.text); break;
-      case "stderr": stderr.append(data.text); break;
+      case "stdout":
+      case "stderr":
+        if (display) display.write(data.text);
+        else {
+          (data.type === "stdout" ? stdout : stderr).append(data.text);
+          // The codes of @(column, row) and @(-n) start with an escape.
+          if (data.type === "stdout" && data.text.includes("\x1b[")) terminalHint.hidden = false;
+        }
+        break;
       case "exit": finish(`Exited with status ${data.status}`); break;
       case "error": finish(data.message); break;
     }
   };
   frame.addEventListener("load", () => {
     if (activity !== op) return;
-    frame.contentWindow!.postMessage({ wasm, stdin: input, args: argv }, "*", [port2, wasm.buffer]);
+    frame.contentWindow!.postMessage(
+      { wasm, stdin: input, args: argv, seconds, terminal }, "*", [port2, wasm.buffer]);
   }, { once: true });
   frame.srcdoc = runnerHTML;
   document.body.append(frame);
@@ -612,11 +698,12 @@ async function runProgram() {
   clearResult();
   status.textContent = "Building…";
   try {
-    const [result, runnerHTML] = await Promise.all([
+    const [result, runnerHTML, display] = await Promise.all([
       compileInBrowser(source, op.request.signal, (text) => {
         if (isActive(op)) status.textContent = text;
       }),
       loadRunnerDocument(op.request.signal),
+      consoleSettings.terminal ? loadScreen() : undefined,
     ]);
     if (!isActive(op)) return;
     showDiagnostics(result.diagnostics, sources);
@@ -626,7 +713,7 @@ async function runProgram() {
       return;
     }
     status.textContent = "Running…";
-    startRunner(op, result.wasm, input, argv, runnerHTML);
+    startRunner(op, result.wasm, input, argv, runnerHTML, display);
   } catch (error) {
     if (!isActive(op)) return;
     op.request.abort();
@@ -799,6 +886,22 @@ new ResizeObserver(() => {
 }).observe(editor);
 stdin.addEventListener("input", () => { draft.stdin = stdin.value; save(); });
 args.addEventListener("input", () => { draft.args = args.value; save(); });
+consoleMode.addEventListener("change", () => setTerminal(consoleMode.value === "terminal"));
+terminalHintRun.addEventListener("click", () => {
+  if (activity) return;
+  setTerminal(true);
+  void runProgram();
+});
+for (const field of [terminalColumns, terminalRows, terminalSeconds]) {
+  field.addEventListener("change", () => {
+    consoleSettings.columns = whole(terminalColumns.value, terminalColumns);
+    consoleSettings.rows = whole(terminalRows.value, terminalRows);
+    consoleSettings.seconds = whole(terminalSeconds.value, terminalSeconds);
+    putStorage(consoleKey, JSON.stringify(consoleSettings));
+    showConsole();
+    screen?.resize(consoleSettings.columns, consoleSettings.rows);
+  });
+}
 args.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) void runProgram();
 });
@@ -844,6 +947,7 @@ examples.addEventListener("change", () => {
 theme.addEventListener("click", () => {
   const light = document.documentElement.dataset.theme !== "light";
   applyTheme(light);
+  screen?.restyle();
   putStorage(themeKey, light ? "light" : "dark");
 });
 runButton.addEventListener("click", () => void runProgram());
@@ -867,6 +971,7 @@ document.addEventListener("keydown", (event) => {
 applyTheme(getStorage(themeKey) !== "dark");
 stdin.value = draft.stdin;
 args.value = draft.args;
+showConsole();
 render();
 if (localProject) {
   projectNameField.value = localProject.name;
